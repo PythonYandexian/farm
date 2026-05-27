@@ -1,0 +1,27 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - AI Inference Service (C3 - Компоненты, Вариант Б)
+
+Container_Boundary(ai_svc, "AI Inference Service (Edge)") {
+  Component(rtsp_ingest, "RTSPIngestor", "Go/C++", "Захват видео с камер")
+  Component(video_pipe, "VideoPipeline", "Python", "Препроцессинг кадров")
+  Component(inference, "InferenceEngine", "Python/ONNX", "Распознавание объектов")
+  Component(stream_client, "StreamClient", "Go", "HTTP-клиент для вызова Streaming Service")
+  Component(storage_mgr, "StorageManager", "Go", "Локальное архивирование видеопотоков/кадров (ротация 90 дней)")
+  Component(cfg_loader, "ConfigLoader", "Go", "Загрузка моделей, порогов срабатывания, списков камер")
+}
+
+' Внешний контейнер (обязательно объявить!)
+Container_Ext(streaming_svc, "Streaming Service", "Go/Java", "Real-time адаптер для Kafka")
+ContainerDb(local_video, "Local Video Storage", "NFS/SSD", "Архив видеопотоков и ключевых кадров инцидентов")
+
+' Теперь связь работает
+Rel(cfg_loader, inference, "Предоставляет модели и пороги", "[Config Map]")
+Rel(rtsp_ingest, video_pipe, "Передаёт декодированные кадры", "[In-memory buffer]")
+Rel(video_pipe, inference, "Подаёт препроцессированные тензоры", "[In-memory]")
+Rel(video_pipe, storage_mgr, "Передаёт потоки/кадры на архивацию", "[In-memory]")
+Rel(inference, stream_client, "Событие инцидента", "[In-memory]")
+Rel(stream_client, streaming_svc, "POST /api/v1/events", "[HTTPS/REST]")
+
+@enduml

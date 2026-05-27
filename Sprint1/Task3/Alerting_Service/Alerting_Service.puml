@@ -1,0 +1,32 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - Alerting Service (C3 - Компоненты, Вариант А)
+
+Container_Boundary(alert_svc, "Alerting Service (Edge)") {
+  Component(nats_consumer, "NatsConsumer", "Python", "Подписка на события инцидентов из NATS JetStream")
+  Component(rule_engine, "RuleEngine", "Python", "Фильтрация событий, проверка порогов, дедупликация и приоритизация")
+  Component(notification_router, "NotificationRouter", "Python", "Определение целевых получателей по ролям/секторам фермы")
+  Component(push_builder, "PushMessageBuilder", "Python", "Шаблонизация payload, локализация текста, формирование структуры push")
+  Component(ws_manager, "WebSocketManager", "Python", "Управление активными подключениями клиентов, маршрутизация и broadcast/unicast")
+  Component(config_loader, "ConfigLoader", "Python", "Загрузка правил алертинга, маппинг ролей, шаблонов и конфигов подключения")
+}
+
+' Внешние системы и хранилище
+System_Ext(nats_ext, "NATS JetStream", "Шина данных фермы")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "Конфиги правил, маппинг пользователей/ролей, fallback-очередь push")
+
+' Внутренние связи
+Rel(nats_consumer, rule_engine, "Сырые события инцидентов", "[In-memory]")
+Rel(rule_engine, notification_router, "Отфильтрованные алерты", "[In-memory]")
+Rel(notification_router, push_builder, "Запрос на формирование сообщения", "[In-memory]")
+Rel(push_builder, ws_manager, "Готовый push payload", "[In-memory]")
+Rel(config_loader, rule_engine, "Правила, пороги, приоритеты", "[Config Map]")
+Rel(config_loader, ws_manager, "Маппинг ролей и активных сессий", "[Config Map]")
+
+' Внешние интеграции
+Rel(nats_ext, nats_consumer, "Поставка событий", "[NATS Protocol]")
+Rel(config_loader, local_db, "Загрузка конфигурации и маппинга", "[PostgreSQL Protocol]")
+Rel(ws_manager, local_db, "Чтение/запись fallback-очереди при отключении клиента", "[PostgreSQL Protocol]")
+
+@enduml

@@ -1,0 +1,28 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title АгроТех Х - Мониторинг свиноводства (Вариант Б - Альтернатива)
+
+Person(zootech, "Зоотехник", "Получает алерты")
+Person(director, "Директор хозяйства", "Смотрит отчёты")
+
+System_Boundary(farm, "Ферма (Edge)") {
+    System(monitoring_system, "Система мониторинга", "Видеоаналитика, сбор данных")
+}
+
+System_Ext(erp, "ERP-система (1С:Агро)", "Финансы")
+System_Ext(bi, "BI-система", "Аналитика")
+System_Ext(kafka_central, "Центральный брокер (Kafka)", "Шина данных")
+System_Ext(iot_platform, "IoT-платформа", "Отправка данных с датчиков")
+
+Rel(zootech, monitoring_system, "Получает алерты", "HTTPS")
+Rel(director, bi, "Смотрит дашборды", "HTTPS")
+Rel(monitoring_system, iot_platform, "Получает метрики", "MQTT")
+
+' Разница в Варианте Б: Прямой стриминг, нет пакетной откладки
+Rel(monitoring_system, kafka_central, "Стриминг данных (Real-time)", "HTTPS/TLS")
+
+Rel(kafka_central, erp, "Поставляет данные", "Kafka Connect")
+Rel(kafka_central, bi, "Поставляет метрики", "Stream")
+
+@enduml

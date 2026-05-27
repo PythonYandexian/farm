@@ -1,0 +1,32 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - Sync Service (C3 - Компоненты, Вариант Б)
+
+Container_Boundary(sync_svc, "Sync Service (Edge)") {
+  Component(rest_ingest, "RestIngestor", "Python", "Приём POST-запросов от AI/Telemetry сервисов")
+  Component(stream_fwd, "StreamForwarder", "Python", "Мгновенная пересылка событий в Kafka, минимальный буфер")
+  Component(resilience, "ResilienceLayer", "Python", "Circuit Breaker, Retry с backoff, идемпотентность")
+  Component(kafka_pub, "KafkaPublisher", "Python", "Low-latency продюсер для Central Kafka")
+  Component(cfg_loader, "ConfigLoader", "Python", "Таймауты, политики ретраев, конфиги топиков")
+}
+
+' Внешние системы
+System_Ext(ai_svc, "AI Inference Service", "Источник событий")
+System_Ext(telemetry_svc, "Telemetry Service", "Источник метрик")
+System_Ext(kafka_central, "Central Kafka", "Шина данных холдинга")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "Fallback-очередь и метрики доставки")
+
+' Внутренние связи (синхронный поток)
+Rel(rest_ingest, stream_fwd, "Событие для отправки", "[In-memory]")
+Rel(stream_fwd, resilience, "Запрос на публикацию", "[In-memory]")
+Rel(resilience, kafka_pub, "Команда на отправку", "[In-memory]")
+Rel(cfg_loader, resilience, "Политики ретраев и CB", "[Config Map]")
+
+' Внешние интеграции
+Rel(ai_svc, rest_ingest, "POST /events", "[HTTPS/REST]")
+Rel(telemetry_svc, rest_ingest, "POST /metrics", "[HTTPS/REST]")
+Rel(kafka_pub, kafka_central, "Real-time стриминг", "[Kafka Protocol]")
+Rel(resilience, local_db, "Запись при сбое (fallback)", "[PostgreSQL Protocol]")
+
+@enduml

@@ -1,0 +1,25 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - Streaming Service (C3 - Компоненты, Вариант Б)
+
+Container_Boundary(stream_svc, "Streaming Service (Edge)") {
+  Component(rest_ingest, "RestIngestor", "Python", "Приём POST-запросов от AI/Telemetry (Webhook)")
+  Component(stream_agg, "StreamAggregator", "Python", "Буферизация и группировка событий для Kafka")
+  Component(kafka_pub, "KafkaPublisher", "Python", "Прямая отправка пакетов в Central Kafka")
+  Component(resilience, "ResilienceLayer", "Python", "Circuit Breaker и Retry для работы с сетью")
+  Component(cfg_loader, "ConfigLoader", "Python", "Конфигурация топиков и таймаутов")
+}
+
+' Внешние системы
+System_Ext(kafka_central, "Central Kafka", "Шина данных холдинга")
+
+' Внутренние связи
+Rel(rest_ingest, stream_agg, "Передает сырой JSON", "[In-memory]")
+Rel(stream_agg, resilience, "Отправляет пакет на публикацию", "[In-memory]")
+Rel(resilience, kafka_pub, "Команда на отправку", "[In-memory]")
+Rel(cfg_loader, resilience, "Политики Circuit Breaker", "[Config Map]")
+
+' Внешние интеграции
+Rel(kafka_pub, kafka_central, "Real-time стриминг", "[Kafka Protocol]")
+@enduml

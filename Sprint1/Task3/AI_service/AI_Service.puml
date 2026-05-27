@@ -1,0 +1,31 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - AI Inference Service (C3 - Компоненты, Вариант А)
+
+Container_Boundary(ai_svc, "AI Inference Service (Edge)", $tags="container") {
+  Component(rtsp_ingest, "RTSPIngestor", "Go/C++", "Захват и декодирование RTSP-потоков с камер фермы")
+  Component(video_pipe, "VideoPipeline", "Python/C++", "Препроцессинг, сэмплирование кадров, буферизация тензоров")
+  Component(inference, "InferenceEngine", "Python + ONNX/TensorRT", "Загрузка GPU-модели, детекция драк/задавливания/падежа")
+  Component(nats_pub, "NatsPublisher", "Python", "Формирование и отправка событий инцидентов в NATS JetStream")
+  Component(storage_mgr, "StorageManager", "Python", "Локальное архивирование видеопотоков/кадров (ротация 90 дней)")
+  Component(cfg_loader, "ConfigLoader", "Python", "Загрузка моделей, порогов срабатывания, списков камер")
+}
+
+' Внешние системы и хранилища
+System_Ext(nats_ext, "NATS JetStream", "Шина данных фермы")
+ContainerDb(local_video, "Local Video Storage", "NFS/SSD", "Архив видеопотоков и ключевых кадров инцидентов")
+
+' Внутренние связи
+Rel(rtsp_ingest, video_pipe, "Передаёт декодированные кадры", "[In-memory buffer]")
+Rel(video_pipe, inference, "Подаёт препроцессированные тензоры", "[In-memory]")
+Rel(inference, nats_pub, "Отдаёт структурированные события инцидентов", "[In-memory]")
+Rel(video_pipe, storage_mgr, "Передаёт потоки/кадры на архивацию", "[In-memory]")
+Rel(cfg_loader, inference, "Предоставляет модели и пороги", "[Config Map]")
+Rel(cfg_loader, rtsp_ingest, "Предоставляет URLs камер и параметры захвата", "[Config Map]")
+
+' Внешние интеграции
+Rel(nats_pub, nats_ext, "Публикация событий", "[NATS Protocol]")
+Rel(storage_mgr, local_video, "Запись видеоархива", "[File System]")
+
+@enduml

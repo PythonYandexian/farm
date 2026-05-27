@@ -1,0 +1,26 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - Telemetry Service (C3 - Компоненты, Вариант Б)
+
+Container_Boundary(telemetry_svc, "Telemetry & Feed Service (Edge)") {
+  Component(sensor_ingest, "SensorIngestor", "Python", "Сбор данных MQTT/Modbus")
+  Component(metrics_proc, "MetricsProcessor", "Python", "Математика расхода корма")
+  Component(stream_client, "StreamClient", "Python", "HTTP-клиент для вызова Streaming Service")
+  Component(storage_adp, "StorageAdapter", "Python", "Сохранение истории в локальную БД")
+}
+
+' Внешние системы
+System_Ext(sensors, "Датчики и контроллеры", "Физические устройства")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "История метрик")
+
+' Внутренние связи
+Rel(sensors, sensor_ingest, "Сырые показания", "[MQTT/Modbus]")
+Rel(sensor_ingest, metrics_proc, "Нормализованные данные", "[In-memory]")
+Rel(metrics_proc, stream_client, "Метрика для стриминга", "[In-memory]")
+Rel(metrics_proc, storage_adp, "Данные на архивацию", "[In-memory]")
+
+' Внешняя интеграция (прямой вызов)
+Rel(stream_client, "Streaming Service", "POST api/v1metrics", "[HTTPS/REST]")
+Rel(storage_adp, local_db, "Запись истории", "[PostgreSQL Protocol]")
+@enduml

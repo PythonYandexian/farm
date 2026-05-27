@@ -1,0 +1,37 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+title АгроТех Х - API Gateway (C3 - Компоненты, Вариант А)
+
+Container_Boundary(api_gw, "API Gateway (Edge)") {
+    Component(auth_handler, "AuthHandler", "Python", "JWT/OIDC валидация, RBAC, проверка ролей и секторов фермы")
+    Component(route_mgr, "RouteManager", "Python", "Маршрутизация REST-запросов к внутренним API и дашбордам")
+    Component(ws_manager, "WebSocketManager", "Python", "Удержание WebSocket-сессий, broadcast/unicast push алертов зоотехникам")
+    Component(nats_sub, "NatsAlertSubscriber", "Python", "Подписка на очищенные алерты из NATS JetStream для real-time доставки")
+    Component(dashboard_ctrl, "DashboardController", "Python", "Агрегация данных для дашбордов: KPI, история инцидентов, поголовье")
+    Component(cfg_loader, "ConfigLoader", "Python", "Конфиги роутинга, маппинг ролей, CORS, rate limits")
+}
+
+' Внешние системы и хранилища
+System_Ext(nats_ext, "NATS JetStream", "Шина данных фермы")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "История алертов, сессии, RBAC, метрики для UI")
+Person(zootech, "Зоотехник", "Получает push-алерты в мобильном приложении")
+
+' Внутренние связи
+Rel(auth_handler, route_mgr, "Авторизованный REST-запрос", "[In-memory]")
+Rel(auth_handler, ws_manager, "Привязка сессии к пользователю/роли", "[In-memory]")
+Rel(nats_sub, ws_manager, "Алерт для real-time доставки", "[In-memory]")
+Rel(dashboard_ctrl, route_mgr, "Ответы для UI", "[In-memory]")
+Rel(cfg_loader, auth_handler, "Политики RBAC и ключи валидации", "[Config Map]")
+Rel(cfg_loader, route_mgr, "Правила маршрутизации", "[Config Map]")
+
+' Внешние интеграции
+Rel(nats_ext, nats_sub, "Поставка очищенных алертов", "[NATS Protocol]")
+Rel(dashboard_ctrl, local_db, "Выборка истории и агрегатов для UI", "[PostgreSQL Protocol]")
+Rel(auth_handler, local_db, "Проверка сессий, black-list токенов", "[PostgreSQL Protocol]")
+Rel(ws_manager, local_db, "Fallback-очередь push при отключении клиента", "[PostgreSQL Protocol]")
+
+' Клиентские каналы
+Rel(zootech, ws_manager, "WebSocket-сессия, приём push", "[WSS]")
+Rel(zootech, route_mgr, "REST-запросы мобильного приложения", "[HTTPS]")
+
+@enduml
