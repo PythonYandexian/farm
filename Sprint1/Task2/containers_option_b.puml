@@ -1,0 +1,36 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title АгроТех Х - Мониторинг свиноводства (C2 - Контейнеры, Вариант Б: Синхронный REST)
+
+Person(zootech, "Зоотехник", "Получает алерты")
+Person(director, "Директор хозяйства", "Смотрит отчёты")
+
+System_Boundary(edge_farm, "Ферма (Edge)") {
+    Container(ai_service, "AI Inference Service", "Python", "Обработка RTSP, детекция инцидентов")
+    Container(alert_service, "Alerting Service", "Python", "Фильтрация, маршрутизация, ретраи")
+    Container(telemetry_service, "Telemetry & Feed Service", "Python", "Сбор IoT-метрик, расчёт корма")
+    Container(sync_service, "Sync Service", "Python", "Store-and-Forward, адаптер в Central Kafka")
+    ContainerDb(local_db, "Local Database", "PostgreSQL", "История, конфиги, статусы")
+    Container(api_gw, "API Gateway", "Nginx/Python", "REST API + WebSocket, кэш дублей (10 мин)")
+}
+
+System_Ext(kafka_central, "Central Kafka", "Шина данных холдинга")
+System_Ext(iot_platform, "IoT-платформа", "Обработка данных датчиков")
+
+' Потоки данных
+Rel(ai_service, alert_service, "HTTP POST /alerts (сырые события)", "HTTPS")
+Rel(alert_service, api_gw, "POST /push (уведомление с user_id)", "HTTPS")
+Rel(alert_service, local_db, "Запись алерта в историю", "SQL")
+
+Rel(sync_service, kafka_central, "Отправляет пакеты данных", "HTTPS/Kafka Producer")
+Rel(sync_service, local_db, "Читает/пишет статусы синхронизации", "SQL")
+
+Rel(telemetry_service, iot_platform, "Получает данные датчиков", "MQTT")
+Rel(telemetry_service, local_db, "Записывает телеметрию", "SQL")
+
+Rel(api_gw, local_db, "Читает историю для дашбордов", "SQL")
+Rel(api_gw, zootech, "Push-уведомления (WebSocket/HTTP)", "HTTPS")
+Rel(api_gw, director, "Дашборды", "HTTPS")
+
+@enduml

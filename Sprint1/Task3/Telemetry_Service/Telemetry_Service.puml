@@ -1,0 +1,34 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - Telemetry Service (C3 - Компоненты, Вариант А)
+
+Container_Boundary(telemetry_svc, "Telemetry & Feed Service (Edge)", $tags="container") {
+  Component(sensor_ingest, "SensorIngestor", "Python", "Приём данных с датчиков (MQTT/LoRaWAN/Modbus), валидация и нормализация")
+  Component(metrics_proc, "MetricsProcessor", "Python", "Агрегация, расчёт расхода корма, проверка порогов, формирование метрик")
+  Component(platform_pub, "PlatformPublisher", "Python", "Отправка обработанных метрик в Центральную IoT-платформу")
+  Component(nats_pub, "NatsPublisher", "Python", "Публикация метрик в локальную шину NATS для Sync")
+  Component(storage_adp, "StorageAdapter", "Python", "Сохранение исторических метрик в локальную БД")
+  Component(cfg_loader, "ConfigLoader", "Python", "Маппинг датчиков, формулы расхода, пороги, настройки отправки")
+}
+
+System_Ext(sensors, "Датчики и контроллеры", "Физические устройства на ферме")
+System_Ext(iot_platform, "Центральная IoT-платформа", "Холдинговая шина телеметрии")
+System_Ext(nats_ext, "NATS JetStream", "Шина данных фермы")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "История метрик и телеметрии")
+
+' Внутренние связи
+Rel(sensor_ingest, metrics_proc, "Нормализованные данные", "[In-memory]")
+Rel(metrics_proc, platform_pub, "Готовые агрегаты для платформы", "[In-memory]")
+Rel(metrics_proc, nats_pub, "Метрики для локальной шины", "[In-memory]")
+Rel(metrics_proc, storage_adp, "Данные на архивацию", "[In-memory]")
+Rel(cfg_loader, sensor_ingest, "Конфигурация подключения и топиков", "[Config Map]")
+Rel(cfg_loader, metrics_proc, "Формулы расчёта и пороги", "[Config Map]")
+
+' Внешние интеграции
+Rel(sensors, sensor_ingest, "Передача сырых показаний", "[MQTT/Modbus]")
+Rel(platform_pub, iot_platform, "Отправка агрегированных метрик", "[HTTPS/MQTT]")
+Rel(nats_pub, nats_ext, "Публикация в NATS", "[NATS Protocol]")
+Rel(storage_adp, local_db, "Запись истории", "[PostgreSQL Protocol]")
+
+@enduml

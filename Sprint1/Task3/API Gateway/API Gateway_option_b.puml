@@ -1,0 +1,27 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - API Gateway (C3 - Компоненты, Вариант Б)
+
+Container_Boundary(api_gw, "API Gateway (Edge)") {
+  Component(auth_handler, "AuthHandler", "Python", "JWT, RBAC")
+  Component(route_mgr, "RouteManager", "Python", "Проксирование запросов к сервисам фермы")
+  Component(ws_manager, "WebSocketManager", "Python", "Управление подключениями клиентов")
+  Component(cfg_loader, "ConfigLoader", "Python", "Конфиги роутинга")
+}
+
+' Внешние системы
+System_Ext(telemetry_svc, "Telemetry Service", "Запросы данных")
+System_Ext(alert_svc, "Alerting Service", "Статусы алертов")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "Сессии, пользователи")
+
+' Внутренние связи
+Rel(auth_handler, route_mgr, "Авторизованный запрос", "[In-memory]")
+Rel(auth_handler, ws_manager, "Сессия", "[In-memory]")
+Rel(cfg_loader, route_mgr, "Правила маршрутизации", "[Config Map]")
+
+' Внешние интеграции (прямые вызовы к сервисам)
+Rel(route_mgr, telemetry_svc, "GET /metrics", "[HTTPS/REST]")
+Rel(route_mgr, alert_svc, "GET /alerts", "[HTTPS/REST]")
+Rel(auth_handler, local_db, "Проверка токена", "[PostgreSQL Protocol]")
+@enduml

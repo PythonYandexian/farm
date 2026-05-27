@@ -1,0 +1,39 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+title АгроТех Х - Мониторинг свиноводства (C2 - Контейнеры, Вариант А)
+
+Person(zootech, "Зоотехник", "Получает алерты")
+Person(director, "Директор хозяйства", "Смотрит отчёты")
+
+System_Boundary(edge_farm, "Ферма (Edge)") {
+    Container(ai_service, "AI Inference Service", "Python", "Обработка RTSP, детекция инцидентов")
+    Container(alert_service, "Alerting Service", "Python", "Маршрутизация уведомлений, WebSocket")
+    Container(telemetry_service, "Telemetry & Feed Service", "Python", "Сбор IoT-метрик, расчёт корма")
+    Container(sync_service, "Sync Service", "Python", "Store-and-Forward, адаптер NATS->Kafka")
+    ContainerDb(local_db, "Local Database", "PostgreSQL", "События, конфиги, RBAC, статусы синхронизации")
+    ContainerQueue(nats, "NATS JetStream", "Брокер сообщений", "Буферизация телеметрии и событий")
+    Container(api_gw, "API Gateway", "Nginx/Python", "REST API + WebSocket для мобильных клиентов")
+}
+
+System_Ext(kafka_central, "Central Kafka", "Шина данных холдинга")
+System_Ext(iot_platform, "IoT-платформа", "Обработка данных датчиков")
+
+Rel(ai_service, nats, "Публикует события инцидентов", "NATS Pub")
+
+Rel(telemetry_service, nats, "Публикует метрики и прогнозы", "NATS Pub")
+Rel(telemetry_service, iot_platform, "Получает данные", "MQTT")
+
+Rel(nats, alert_service, "Доставляет события для уведомлений", "NATS Sub")
+Rel(nats, sync_service, "Вычитывает события для синхронизации", "NATS Sub")
+Rel(nats, api_gw, "Вычитывает события алертов", "NATS Sub")
+
+Rel(alert_service, local_db, "Читает конфиги алертов", "SQL")
+Rel(alert_service, nats, "Публикует очищенные алерты для отправки пользователю", "NATS Pub")
+
+Rel(sync_service, kafka_central, "Отправляет пакеты", "HTTPS/Kafka Producer")
+Rel(sync_service, local_db, "Читает/пишет статус синхронизации", "SQL")
+
+Rel(api_gw, local_db, "Читает историю алертов для UI", "SQL")
+Rel(api_gw, zootech, "Push-уведомления", "WebSocket")
+Rel(api_gw, director, "Дашборды", "HTTPS")
+@enduml

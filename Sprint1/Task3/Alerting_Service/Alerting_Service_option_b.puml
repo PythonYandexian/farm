@@ -1,0 +1,26 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title АгроТех Х - Alerting Service (C3 - Компоненты, Вариант Б)
+
+Container_Boundary(alert_svc, "Alerting Service (Edge)") {
+  Component(alert_ctrl, "AlertController", "Python", "REST-эндпоинт для входящих вызовов от AI")
+  Component(rule_engine, "RuleEngine", "Python", "Фильтрация дублей и проверка порогов")
+  Component(push_builder, "PushMessageBuilder", "Python", "Формирование JSON-уведомления")
+  Component(ws_manager, "WebSocketManager", "Python", "Доставка Push клиентам")
+}
+
+' Внешние системы
+System_Ext(ai_svc, "AI Inference Service", "Источник инцидентов")
+ContainerDb(local_db, "Local Database (PostgreSQL)", "PostgreSQL", "Конфиги и fallback-очередь")
+
+' Внутренние связи
+Rel(alert_ctrl, rule_engine, "Входящий инцидент", "[In-memory]")
+Rel(rule_engine, push_builder, "Подтвержденный алерт", "[In-memory]")
+Rel(push_builder, ws_manager, "Payload уведомления", "[In-memory]")
+Rel(ws_manager, local_db, "Запись в fallback", "[PostgreSQL Protocol]")
+
+' Внешние интеграции
+Rel(ai_svc, alert_ctrl, "HTTP вызов (Webhook)", "[HTTPS/POST]")
+
+@enduml

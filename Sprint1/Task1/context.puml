@@ -1,0 +1,30 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title АгроТех Х - Мониторинг свиноводства (Контекстная диаграмма C1 - Основное решение)
+
+Person(zootech, "Зоотехник", "Получает алерты, управляет кормлением")
+Person(director, "Директор хозяйства", "Смотрит отчёты и KPI")
+
+' Граница фермы (Edge)
+System_Boundary(farm, "Ферма (Edge)") {
+    System(monitoring_system, "Система мониторинга (MVP)", "Локальная видеоаналитика, буферизация, генерация алертов")
+}
+
+' Внешние системы из инфраструктуры АгроТех Х
+System_Ext(erp, "ERP-система (1С:Агро)", "Финансы, закупки, склад")
+System_Ext(bi, "BI-система", "Аналитика и отчётность холдинга")
+System_Ext(kafka_central, "Центральный брокер (Kafka)", "Шина данных холдинга")
+System_Ext(iot_platform, "IoT-платформа", "Отправка данных с датчиков")
+
+' Взаимодействие
+Rel(zootech, monitoring_system, "Получает алерты", "HTTPS/WebSocket")
+Rel(director, bi, "Смотрит дашборды", "HTTPS")
+
+Rel(monitoring_system, iot_platform, "Получает метрики среды", "MQTT")
+Rel(monitoring_system, kafka_central, "Отправляет пакеты отчётов (интервал ≤10 мин)", "HTTPS/REST")
+
+Rel(kafka_central, erp, "Поставляет данные для закупок", "Kafka Connect")
+Rel(kafka_central, bi, "Поставляет данные для аналитики", "Stream")
+
+@enduml
